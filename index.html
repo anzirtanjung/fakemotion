@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Moonray — AI Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;
+  --bg2:#111118;
+  --bg3:#18181f;
+  --border:#ffffff0f;
+  --border2:#ffffff1a;
+  --accent:#7c6ff7;
+  --accent2:#a78bfa;
+  --gold:#f5c542;
+  --red:#f87171;
+  --green:#4ade80;
+  --text:#f0f0f8;
+  --muted:#6b6b8a;
+  --muted2:#9494b0;
+  --r:12px;
+  --r2:8px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* noise overlay */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");opacity:.4;pointer-events:none;z-index:0}
+
+/* ambient glow */
+.glow{position:fixed;border-radius:50%;filter:blur(120px);pointer-events:none;z-index:0;opacity:.12}
+.glow-1{width:600px;height:600px;top:-200px;right:-100px;background:#7c6ff7}
+.glow-2{width:500px;height:500px;bottom:-200px;left:-100px;background:#6366f1}
+
+.wrap{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:0 16px 120px}
+
+/* NAV */
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0 14px;border-bottom:1px solid var(--border);margin-bottom:24px}
+.nav-brand{display:flex;align-items:center;gap:10px}
+.nav-logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#7c6ff7,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:16px}
+.nav-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:-.5px;color:var(--text)}
+.nav-title span{color:var(--accent2)}
+.nav-actions{display:flex;gap:8px;align-items:center}
+.key-btn{display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:20px;background:var(--bg3);border:1px solid var(--border2);font-size:12px;color:var(--muted2);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+.key-btn:hover{border-color:var(--accent);color:var(--text)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.hist-btn{width:34px;height:34px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:all .2s}
+.hist-btn:hover{border-color:var(--border2)}
+
+/* TABS */
+.tabs{display:flex;gap:4px;padding:4px;background:var(--bg2);border-radius:var(--r);border:1px solid var(--border);margin-bottom:20px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex-shrink:0;padding:8px 14px;border-radius:9px;font-size:12px;font-weight:500;cursor:pointer;color:var(--muted2);transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tab.active{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+.tab:hover:not(.active){color:var(--text)}
+
+/* MODEL GRID */
+.model-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+.model-card{padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);cursor:pointer;transition:all .2s;position:relative}
+.model-card:hover{border-color:var(--border2);background:var(--bg3)}
+.model-card.active{border-color:var(--accent);background:rgba(124,111,247,.08)}
+.model-card-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.model-icon{font-size:18px}
+.model-name{font-size:13px;font-weight:500;color:var(--text)}
+.model-desc{font-size:11px;color:var(--muted);line-height:1.4}
+.model-badge{position:absolute;top:8px;right:8px;font-size:9px;padding:2px 6px;border-radius:4px;font-weight:700;letter-spacing:.3px}
+.badge-hot{background:rgba(245,197,66,.15);color:var(--gold)}
+.badge-new{background:rgba(74,222,128,.12);color:var(--green)}
+.badge-pro{background:rgba(124,111,247,.15);color:var(--accent2)}
+.badge-v3{background:rgba(167,139,250,.15);color:var(--accent2)}
+
+/* FORM */
+.section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:10px}
+.section-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.upload-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.upload-zone{border:1.5px dashed var(--border2);border-radius:var(--r2);padding:18px 10px;text-align:center;cursor:pointer;transition:all .25s;background:var(--bg3);min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:relative;overflow:hidden}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(124,111,247,.06)}
+.upload-zone input{display:none}
+.uz-icon{font-size:22px;opacity:.6}
+.uz-label{font-size:11px;color:var(--muted2)}
+.uz-hint{font-size:10px;color:var(--muted)}
+.uz-preview{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg3)}
+.uz-preview img,.uz-preview video{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.uz-rm{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.7);border:none;color:#fff;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center}
+label.form-label{display:block;font-size:11px;color:var(--muted2);margin-bottom:5px}
+input[type=text],input[type=password],textarea,select{width:100%;padding:10px 13px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r2);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color .2s;-webkit-appearance:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:72px}
+select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%236b6b8a' viewBox='0 0 16 16'%3E%3Cpath d='m8 11-5-5h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;padding-right:28px}
+select option{background:#18181f}
+.fg{margin-bottom:12px}
+.range-row{display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;-webkit-appearance:none;height:4px;border-radius:2px;background:var(--border2);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 6px rgba(124,111,247,.5)}
+.rv{min-width:32px;text-align:center;font-size:12px;font-weight:500;color:var(--accent2)}
+.char-count{text-align:right;font-size:10px;color:var(--muted);margin-top:3px}
+
+/* GENERATE BTN */
+.gen-btn{width:100%;padding:14px;background:linear-gradient(135deg,#7c6ff7,#a78bfa);border:none;border-radius:var(--r);color:#fff;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.3px;transition:all .3s;display:flex;align-items:center;justify-content:center;gap:9px}
+.gen-btn:hover{opacity:.9;transform:translateY(-1px)}
+.gen-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+/* PROGRESS */
+.task-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-top:10px;display:none}
+.task-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.task-name{font-size:13px;font-weight:500;color:var(--accent2);display:flex;align-items:center;gap:7px}
+.task-pct{font-size:12px;font-weight:700;color:var(--accent2)}
+.prog{width:100%;height:5px;border-radius:3px;background:var(--bg3);overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#7c6ff7,#a78bfa);transition:width .5s ease}
+.task-status{font-size:10px;color:var(--muted);margin-top:5px}
+.spinner{width:12px;height:12px;border-radius:50%;border:2px solid rgba(124,111,247,.3);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* RESULT */
+.result-card{background:var(--bg2);border:1px solid rgba(74,222,128,.2);border-radius:var(--r);padding:16px;margin-top:10px;display:none}
+.result-title{font-size:12px;font-weight:600;color:var(--green);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.result-player{width:100%;border-radius:9px;margin-bottom:10px;background:#000}
+video.result-player{max-height:340px}
+audio.result-player{background:var(--bg3);border-radius:9px;padding:4px}
+.result-img{width:100%;border-radius:9px;margin-bottom:10px;object-fit:contain}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dl-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;background:linear-gradient(135deg,#7c6ff7,#a78bfa);color:#fff;font-size:12px;font-weight:600;font-family:'DM Sans',sans-serif;border:none;cursor:pointer;text-decoration:none;transition:opacity .2s}
+.dl-btn:hover{opacity:.85}
+.rm-btn{display:inline-flex;align-items:center;gap:5px;padding:9px 14px;border-radius:8px;background:rgba(248,113,113,.1);color:var(--red);font-size:12px;border:1px solid rgba(248,113,113,.2);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+.rm-btn:hover{background:rgba(248,113,113,.18)}
+
+/* ERROR */
+.err-card{background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.2);border-radius:var(--r);padding:14px;margin-top:10px;display:none}
+.err-card p{font-size:12px;color:var(--red);line-height:1.6}
+.err-close{font-size:11px;color:var(--muted);cursor:pointer;margin-top:6px;display:inline-block}
+
+/* TOAST */
+.toast-wrap{position:fixed;top:70px;right:14px;left:14px;z-index:999;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.toast{pointer-events:auto;padding:9px 16px;border-radius:9px;font-size:12px;border:1px solid;max-width:320px;animation:tin .3s ease}
+.toast-ok{background:rgba(74,222,128,.1);color:var(--green);border-color:rgba(74,222,128,.2)}
+.toast-err{background:rgba(248,113,113,.1);color:var(--red);border-color:rgba(248,113,113,.2)}
+.toast-info{background:rgba(124,111,247,.1);color:var(--accent2);border-color:rgba(124,111,247,.2)}
+@keyframes tin{from{transform:translateX(60px);opacity:0}}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:500;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:22px;width:100%;max-width:400px}
+.modal h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:14px}
+.modal-row{display:flex;gap:8px;margin-top:10px}
+.mbtn{padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;border:1px solid;transition:all .2s}
+.mbtn-primary{background:linear-gradient(135deg,#7c6ff7,#a78bfa);color:#fff;border-color:transparent}
+.mbtn-danger{background:rgba(248,113,113,.1);color:var(--red);border-color:rgba(248,113,113,.2)}
+.mbtn-cancel{background:transparent;color:var(--muted2);border-color:var(--border2)}
+
+/* HISTORY dropdown */
+.hist-wrap{position:relative}
+.hist-menu{display:none;position:absolute;top:calc(100%+6px);right:0;width:260px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);z-index:100;max-height:280px;overflow-y:auto}
+.hist-wrap.open .hist-menu{display:block}
+.hist-item{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-size:12px;color:var(--muted2);border-bottom:1px solid var(--border)}
+.hist-item:hover{background:var(--bg3)}
+.hdot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* ONBOARD */
+.onboard{padding:30px 0 10px;text-align:center}
+.onboard h1{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;letter-spacing:-1px;margin-bottom:8px}
+.onboard h1 span{color:var(--accent2)}
+.onboard p{font-size:13px;color:var(--muted2);margin-bottom:24px;line-height:1.7}
+.ob-card{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:16px;text-align:left;margin-bottom:10px}
+.ob-step{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ob-num{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#7c6ff7,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+.ob-step-info h4{font-size:13px;font-weight:500}
+.ob-step-info p{font-size:11px;color:var(--muted)}
+.key-row{display:flex;gap:8px}
+.save-btn{padding:8px 16px;background:linear-gradient(135deg,#7c6ff7,#a78bfa);border:none;border-radius:8px;color:#fff;font-size:12px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.rate-row{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px;margin:6px 0 10px}
+
+/* UPLOAD URL toggle */
+.url-toggle{font-size:10px;color:var(--muted);cursor:pointer;margin-top:5px;display:inline-flex;align-items:center;gap:4px}
+.url-toggle:hover{color:var(--accent2)}
+.url-wrap{display:none;margin-top:6px}
+
+@media(max-width:400px){.upload-row{grid-template-columns:1fr}.model-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="glow glow-1"></div>
+<div class="glow glow-2"></div>
+
+<!-- API KEY MODAL -->
+<div class="modal-bg" id="keyModal">
+  <div class="modal">
+    <h3>🔑 API Key</h3>
+    <div class="fg">
+      <label class="form-label">Freepik / Magnific API Key</label>
+      <input type="password" id="modalKey" placeholder="fpk-xxxxxxxxxxxxx">
+      <p style="font-size:10px;color:var(--muted);margin-top:5px">Dapatkan gratis di freepik.com/api — dapat $5 kredit</p>
+    </div>
+    <div class="modal-row">
+      <button class="mbtn mbtn-primary" onclick="saveKey()">💾 Simpan</button>
+      <button class="mbtn mbtn-danger" onclick="deleteKey()">🗑️ Hapus</button>
+      <button class="mbtn mbtn-cancel" style="margin-left:auto" onclick="closeKeyModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<div class="wrap">
+  <nav>
+    <div class="nav-brand">
+      <div class="nav-logo">🌙</div>
+      <div class="nav-title">Moon<span>ray</span></div>
+    </div>
+    <div class="nav-actions">
+      <div class="key-btn" onclick="openKeyModal()">
+        <div class="dot" id="navDot"></div>
+        <span id="navTxt">Set API Key</span>
+      </div>
+      <div class="hist-wrap" id="histWrap">
+        <div class="hist-btn" onclick="toggleHist()">📋</div>
+        <div class="hist-menu" id="histMenu"></div>
+      </div>
+    </div>
+  </nav>
+
+  <div id="mainContent"></div>
+</div>
+
+<script>
+const API = 'https://api.freepik.com/v1/ai';
+
+const CATS = [
+  {id:'motion',label:'🎭 Motion'},
+  {id:'i2v',label:'🎬 I2V'},
+  {id:'t2v',label:'✍️ T2V'},
+  {id:'image',label:'🎨 Image'},
+  {id:'audio',label:'🎵 Audio'},
+  {id:'special',label:'⚡ Special'},
+];
+
+const MODELS = [
+  {id:'mc-std',cat:'motion',icon:'🎭',name:'Motion Control Std',desc:'Transfer gerakan video → gambar',badge:'',ep:'/video/kling-v2-6-motion-control-std',taskEp:'/image-to-video/kling-v2-6',inputs:['image','video','prompt'],settings:{orientation:{t:'select',label:'Orientation',opts:['video','image'],def:0},cfg:{t:'range',label:'CFG Scale',min:0,max:1,step:.1,def:.5}}},
+  {id:'mc-pro',cat:'motion',icon:'🎭',name:'Motion Control Pro',desc:'Transfer gerakan — kualitas tinggi',badge:'PRO',ep:'/video/kling-v2-6-motion-control-pro',taskEp:'/image-to-video/kling-v2-6',inputs:['image','video','prompt'],settings:{orientation:{t:'select',label:'Orientation',opts:['video','image'],def:0},cfg:{t:'range',label:'CFG Scale',min:0,max:1,step:.1,def:.5}}},
+  {id:'kling-v3-pro',cat:'i2v',icon:'🎬',name:'Kling V3 Pro',desc:'Image-to-Video kualitas tertinggi',badge:'V3',ep:'/video/kling-v3-pro',taskEp:'/video/kling-v3',imgField:'start_image_url',inputs:['image','prompt'],settings:{aspect_ratio:{t:'select',label:'Aspect Ratio',opts:['16:9','9:16','1:1'],def:0},duration:{t:'select',label:'Durasi',opts:['3','5','10','15'],def:1},cfg:{t:'range',label:'CFG Scale',min:0,max:1,step:.1,def:.5}}},
+  {id:'kling-v3-std',cat:'i2v',icon:'🎬',name:'Kling V3 Std',desc:'Kling V3 cepat & hemat',badge:'V3',ep:'/video/kling-v3-std',taskEp:'/video/kling-v3',imgField:'start_image_url',inputs:['image','prompt'],settings:{aspect_ratio:{t:'select',label:'Aspect Ratio',opts:['16:9','9:16','1:1'],def:0},duration:{t:'select',label:'Durasi',opts:['3','5','10'],def:1},cfg:{t:'range',label:'CFG Scale',min:0,max:1,step:.1,def:.5}}},
+  {id:'kling-v26-pro',cat:'i2v',icon:'🎬',name:'Kling 2.6 Pro',desc:'I2V stabil & detail tinggi',badge:'HOT',ep:'/image-to-video/kling-v2-6-pro',taskEp:'/image-to-video/kling-v2-6',imgField:'image',imgB64:true,inputs:['image','prompt'],settings:{duration:{t:'select',label:'Durasi',opts:['5','10'],def:0},aspect_ratio:{t:'select',label:'Aspect Ratio',opts:['widescreen_16_9','social_story_9_16','square_1_1'],def:0}}},
+  {id:'kling-omni-pro',cat:'i2v',icon:'🧠',name:'Kling V3 Omni Pro',desc:'Multi-modal + audio AI',badge:'V3',ep:'/video/kling-v3-omni-pro',taskEp:'/video/kling-v3-omni',imgField:'image_url',inputs:['image','prompt'],settings:{aspect_ratio:{t:'select',label:'Aspect Ratio',opts:['16:9','9:16','1:1','auto'],def:0},duration:{t:'select',label:'Durasi',opts:['3','5','10','15'],def:1},generate_audio:{t:'select',label:'Audio AI',opts:['false','true'],def:0}}},
+  {id:'kling-omni-std',cat:'i2v',icon:'🧠',name:'Kling V3 Omni Std',desc:'Omni Standard — lebih hemat',badge:'V3',ep:'/video/kling-v3-omni-std',taskEp:'/video/kling-v3-omni',imgField:'image_url',inputs:['image','prompt'],settings:{aspect_ratio:{t:'select',label:'Aspect Ratio',opts:['16:9','9:16','1:1','auto'],def:0},duration:{t:'select',label:'Durasi',opts:['3','5','10'],def:1},generate_audio:{t:'select',label:'Audio AI',opts:['false','true'],def:0}}},
+  {id:'kling-o1-pro',cat:'i2v',icon:'🧠',name:'Kling O1 Pro',desc:'Enhanced reasoning untuk prompt kompleks',badge:'NEW',ep:'/image-to-video/kling-o1-pro',taskEp:'/image-to-video/kling-o1',imgField:'first_frame',inputs:['image','prompt'],settings:{aspect_ratio:{t:'select',label:'Aspect Ratio',opts:['16:9','9:16','1:1'],def:0},duration:{t:'select',label:'Durasi',opts:['5','10'],def:0}}},
+  {id:'hailuo-02',cat:'i2v',icon:'🌊',name:'Hailuo 02',desc:'Gerakan manusia realistis 1080p',badge:'',ep:'/image-to-video/minimax-hailuo-02-1080p',imgField:'first_frame_image',imgB64:true,inputs:['image','prompt'],settings:{}},
+  {id:'hailuo-23',cat:'i2v',icon:'🌊',name:'Hailuo 2.3',desc:'Versi terbaru Minimax 1080p',badge:'NEW',ep:'/image-to-video/minimax-hailuo-2-3-1080p',imgField:'first_frame_image',imgB64:true,inputs:['image','prompt'],settings:{}},
+  {id:'wan-i2v',cat:'i2v',icon:'🏔️',name:'WAN 2.6 I2V',desc:'I2V 720p cepat & terjangkau',badge:'',ep:'/image-to-video/wan-v2-6-720p',imgField:'image',inputs:['image','prompt'],settings:{duration:{t:'select',label:'Durasi',opts:['5','10'],def:0}}},
+  {id:'runway',cat:'i2v',icon:'⚡',name:'Runway 4.5',desc:'Video sinematik berkualitas tinggi',badge:'NEW',ep:'/image-to-video/runway-4-5',imgField:'image',inputs:['image','prompt'],settings:{ratio:{t:'select',label:'Ratio',opts:['1280:720','720:1280','960:960'],def:0},duration:{t:'select',label:'Durasi',num:true,opts:['5','8','10'],def:1}}},
+  {id:'seedance',cat:'i2v',icon:'💃',name:'Seedance Pro',desc:'ByteDance model 1080p',badge:'',ep:'/image-to-video/seedance-pro-1080p',imgField:'image',imgB64:true,inputs:['image','prompt'],settings:{}},
+  {id:'pixverse',cat:'i2v',icon:'✨',name:'PixVerse v5',desc:'Efek video kreatif',badge:'',ep:'/image-to-video/pixverse-v5',imgField:'image_url',inputs:['image','prompt'],settings:{resolution:{t:'select',label:'Resolusi',opts:['360p','540p','720p','1080p'],def:2},duration:{t:'select',label:'Durasi',num:true,opts:['5','8','10'],def:0}}},
+  {id:'wan-t2v',cat:'t2v',icon:'✍️',name:'WAN T2V 1080p',desc:'Text-to-Video 1080p',badge:'',ep:'/text-to-video/wan-2-5-t2v-1080p',inputs:['prompt'],settings:{}},
+  {id:'flux',cat:'image',icon:'🎨',name:'FLUX.2 Klein',desc:'Text-to-Image super cepat',badge:'FAST',ep:'/text-to-image/flux-2-klein',outType:'image',inputs:['prompt'],settings:{aspect_ratio:{t:'select',label:'Ratio',opts:['square_1_1','widescreen_16_9','social_story_9_16'],def:0},resolution:{t:'select',label:'Resolusi',opts:['1k','2k'],def:0}}},
+  {id:'icon',cat:'image',icon:'💠',name:'Icon Generator',desc:'Generate ikon dari teks',badge:'',ep:'/text-to-icon',outType:'image',inputs:['prompt'],settings:{}},
+  {id:'music',cat:'audio',icon:'🎶',name:'Music Generation',desc:'Generate musik 10–240 detik',badge:'',ep:'/music-generation',outType:'audio',inputs:['prompt'],settings:{music_length_seconds:{t:'range',label:'Durasi (detik)',min:10,max:240,step:10,def:30}}},
+  {id:'vfx',cat:'special',icon:'🔥',name:'VFX Effects',desc:'AI visual effects pada video',badge:'',ep:'/video/vfx',inputs:['video','prompt'],settings:{filter_type:{t:'select',label:'Filter',num:true,opts:['1','2','3'],def:0}}},
+];
+
+let state = {
+  key: localStorage.getItem('fpk_key')||'',
+  cat: 'motion',
+  model: 'mc-std',
+  files: {image:null,video:null},
+  urls: {image:'',video:''},
+  prompt: '',
+  tasks: [],
+  results: [],
+  history: (() => { try{ return JSON.parse(localStorage.getItem('fpk_hist')||'[]') }catch(e){return []} })(),
+  reqTs: [],
+  coolUntil: 0,
+};
+
+function sanitize(s){ return (s||'').replace(/[^\x20-\x7E]/g,'').trim() }
+function fmtSize(b){ return b>1048576?(b/1048576).toFixed(1)+'MB':(b/1024).toFixed(0)+'KB' }
+
+function updateNav(){
+  document.getElementById('navDot').className = 'dot'+(state.key?' on':'');
+  document.getElementById('navTxt').textContent = state.key ? 'Terhubung' : 'Set API Key';
+}
+
+function openKeyModal(){ document.getElementById('modalKey').value=state.key; document.getElementById('keyModal').classList.add('open') }
+function closeKeyModal(){ document.getElementById('keyModal').classList.remove('open') }
+function saveKey(){
+  const v=sanitize(document.getElementById('modalKey').value);
+  if(!v){toast('Masukkan API key','err');return}
+  state.key=v; localStorage.setItem('fpk_key',v); updateNav(); closeKeyModal(); toast('API key disimpan ✓','ok');
+  renderMain();
+}
+function deleteKey(){ state.key=''; localStorage.removeItem('fpk_key'); updateNav(); closeKeyModal(); toast('API key dihapus','info'); renderMain() }
+
+// ----- RENDER -----
+function renderMain(){
+  const el = document.getElementById('mainContent');
+  if(!state.key){ renderOnboard(el); return }
+  let h = '';
+  // TABS
+  h += '<div class="tabs">';
+  CATS.forEach(c => { h += `<div class="tab${state.cat===c.id?' active':''}" onclick="selCat('${c.id}')">${c.label}</div>` });
+  h += '</div>';
+  // MODEL GRID
+  const models = MODELS.filter(m=>m.cat===state.cat);
+  h += '<div class="model-grid">';
+  models.forEach(m=>{
+    const bc = m.badge==='HOT'?'badge-hot':m.badge==='NEW'?'badge-new':m.badge==='PRO'||m.badge==='FAST'?'badge-pro':'badge-v3';
+    h += `<div class="model-card${state.model===m.id?' active':''}" onclick="selModel('${m.id}')">`;
+    if(m.badge) h += `<div class="model-badge ${bc}">${m.badge}</div>`;
+    h += `<div class="model-card-top"><span class="model-icon">${m.icon}</span><span class="model-name">${m.name}</span></div>`;
+    h += `<div class="model-desc">${m.desc}</div></div>`;
+  });
+  h += '</div>';
+
+  const m = MODELS.find(x=>x.id===state.model) || models[0];
+  if(!m){ el.innerHTML=h; return }
+
+  // INPUTS
+  const hasImg = m.inputs.includes('image');
+  const hasVid = m.inputs.includes('video');
+  if(hasImg||hasVid){
+    h += '<div class="section"><div class="section-title">📁 Upload Media</div>';
+    if(hasImg&&hasVid){
+      h += '<div class="upload-row">'+buildUZ('image','📸','Gambar','JPG PNG WEBP')+buildUZ('video','🎥','Video','MP4 MOV WEBM')+'</div>';
+    } else {
+      if(hasImg) h += buildUZ('image','📸','Upload Gambar','JPG, PNG, WEBP — max 15MB');
+      if(hasVid) h += buildUZ('video','🎥','Upload Video','MP4, MOV, WEBM — max 100MB');
+    }
+    h += '</div>';
+  }
+  if(m.inputs.includes('prompt')){
+    h += '<div class="section"><div class="section-title">💬 Prompt</div>';
+    h += `<textarea id="promptTxt" placeholder="Deskripsikan gerakan atau efek yang diinginkan..." maxlength="2500" oninput="state.prompt=this.value;document.getElementById('cc').textContent=this.value.length">${state.prompt}</textarea>`;
+    h += '<div class="char-count"><span id="cc">'+state.prompt.length+'</span>/2500</div></div>';
+  }
+
+  // SETTINGS
+  const skeys = Object.keys(m.settings||{});
+  if(skeys.length){
+    h += '<div class="section"><div class="section-title">⚙️ Settings</div>';
+    skeys.forEach(k=>{
+      const s = m.settings[k];
+      h += '<div class="fg"><label class="form-label">'+s.label+'</label>';
+      if(s.t==='range'){
+        h += `<div class="range-row"><input type="range" id="s_${k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.def}" oninput="document.getElementById('rv_${k}').textContent=this.value"><span class="rv" id="rv_${k}">${s.def}</span></div>`;
+      } else {
+        h += `<select id="s_${k}">${s.opts.map((o,i)=>`<option value="${o}"${i===s.def?' selected':''}>${o}</option>`).join('')}</select>`;
+      }
+      h += '</div>';
+    });
+    h += '</div>';
+  }
+
+  // RATE + BTN
+  const now=Date.now(); state.reqTs=state.reqTs.filter(t=>now-t<60000);
+  h += `<div class="rate-row">🛡️ Task aktif: ${state.tasks.length}/10 — Request: ${state.reqTs.length}/20 per menit</div>`;
+  const outLabel = m.outType==='image'?'Gambar':m.outType==='audio'?'Musik':'Video';
+  const inCool = now<state.coolUntil;
+  h += `<button class="gen-btn" id="genBtn" onclick="doGenerate()" ${inCool||state.tasks.length>=10?'disabled':''}>🚀 Generate ${outLabel}</button>`;
+
+  // TASK + RESULT areas
+  h += '<div id="taskArea"></div><div id="resultArea"></div>';
+  el.innerHTML = h;
+  updateNav();
+  renderTasks();
+  renderResults();
+}
+
+function renderOnboard(el){
+  el.innerHTML = `<div class="onboard">
+    <h1>Moon<span>ray</span></h1>
+    <p>AI Generator — video, gambar, musik<br>dengan 20+ model AI terbaru</p>
+    <div class="ob-card">
+      <div class="ob-step"><div class="ob-num">1</div><div class="ob-step-info"><h4>Daftar Freepik (Gratis)</h4><p>Dapat $5 kredit untuk mulai generate</p></div></div>
+      <a href="https://www.freepik.com/api" target="_blank" style="display:block;text-align:center;padding:9px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--accent2);text-decoration:none;font-size:12px;font-weight:500">📝 Buka Freepik API →</a>
+    </div>
+    <div class="ob-card">
+      <div class="ob-step"><div class="ob-num">2</div><div class="ob-step-info"><h4>Masukkan API Key</h4><p>Tersimpan hanya di browser Anda</p></div></div>
+      <div class="key-row">
+        <input type="password" id="obKey" placeholder="fpk-xxxxxxxxxxxxx" style="flex:1">
+        <button class="save-btn" onclick="
+          const v=document.getElementById('obKey').value.trim();
+          if(!v){toast('Masukkan API key dulu','err');return}
+          state.key=v;localStorage.setItem('fpk_key',v);updateNav();renderMain();toast('Siap generate! 🎉','ok')
+        ">Simpan</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildUZ(type,icon,label,hint){
+  const f = state.files[type];
+  const url = state.urls[type];
+  let inner = '';
+  if(f){
+    if(type==='image') inner=`<div class="uz-preview"><img src="${URL.createObjectURL(f)}" alt=""><button class="uz-rm" onclick="event.stopPropagation();rmFile('${type}')">✕</button></div>`;
+    else inner=`<div class="uz-preview"><video src="${URL.createObjectURL(f)}" controls muted playsinline onclick="event.stopPropagation()" style="max-width:100%;max-height:100%;border-radius:6px"></video><button class="uz-rm" onclick="event.stopPropagation();rmFile('${type}')">✕</button></div>`;
+  } else if(url) {
+    inner=`<div class="uz-preview"><div style="font-size:11px;color:var(--green);padding:8px">✅ URL ditetapkan</div><button class="uz-rm" onclick="event.stopPropagation();rmFile('${type}')">✕</button></div>`;
+  } else {
+    inner=`<div class="uz-icon">${icon}</div><div class="uz-label">${label}</div><div class="uz-hint">${hint}</div>`;
+  }
+  return `<div>
+    <div class="upload-zone" id="uz_${type}" onclick="document.getElementById('fi_${type}').click()" ondrop="onDrop(event,'${type}')" ondragover="onDragOver(event,'${type}')" ondragleave="document.getElementById('uz_${type}').classList.remove('drag')">${inner}</div>
+    <input type="file" id="fi_${type}" accept="${type==='image'?'image/*':'video/*'}" onchange="onFile(event,'${type}')">
+    <span class="url-toggle" onclick="toggleUrl('${type}')">🔗 Atau gunakan URL</span>
+    <div class="url-wrap" id="urlWrap_${type}">
+      <input type="text" id="urlInp_${type}" placeholder="https://..." value="${url}" onchange="state.urls['${type}']=this.value">
+    </div>
+  </div>`;
+}
+
+function onDragOver(e,t){ e.preventDefault(); document.getElementById('uz_'+t).classList.add('drag') }
+function onDrop(e,t){ e.preventDefault(); document.getElementById('uz_'+t).classList.remove('drag'); const f=e.dataTransfer.files[0]; if(f){state.files[t]=f;renderMain()} }
+function onFile(e,t){ state.files[t]=e.target.files[0]; renderMain() }
+function rmFile(t){ state.files[t]=null; state.urls[t]=''; renderMain() }
+function toggleUrl(t){ const w=document.getElementById('urlWrap_'+t); w.style.display=w.style.display==='block'?'none':'block' }
+
+function selCat(c){
+  state.cat=c;
+  const first=MODELS.find(m=>m.cat===c);
+  if(first) state.model=first.id;
+  renderMain();
+}
+function selModel(id){ state.model=id; renderMain() }
+
+// ----- UPLOAD HELPERS -----
+async function f2b64(file){ return new Promise((res,rej)=>{ const r=new FileReader; r.onload=()=>res(r.result.split(',')[1]); r.onerror=rej; r.readAsDataURL(file) }) }
+
+async function tryUpload(file){
+  const hosts = [
+    async ()=>{ const fd=new FormData; fd.append('file',file); const r=await fetch('https://tmpfiles.org/api/v1/upload',{method:'POST',body:fd}); const d=await r.json(); return d.status==='success'&&d.data?.url?d.data.url.replace('tmpfiles.org/','tmpfiles.org/dl/'):null },
+    async ()=>{ const fd=new FormData; fd.append('reqtype','fileupload'); fd.append('fileToUpload',file); const r=await fetch('https://catbox.moe/user/api.php',{method:'POST',body:fd}); const t=await r.text(); return t.startsWith('https://')?t.trim():null },
+    async ()=>{ const fd=new FormData; fd.append('reqtype','fileupload'); fd.append('time','24h'); fd.append('fileToUpload',file,file.name); const r=await fetch('https://litterbox.catbox.moe/resources/internals/api.php',{method:'POST',body:fd}); const t=await r.text(); return t.startsWith('https://')?t.trim():null },
+    async ()=>{ const fd=new FormData; fd.append('files[]',file,file.name); const r=await fetch('https://uguu.se/upload',{method:'POST',body:fd}); const d=await r.json(); return d.success&&d.files?.[0]?.url?d.files[0].url:null },
+  ];
+  for(const h of hosts){ try{ const u=await h(); if(u) return u }catch(e){} }
+  return null;
+}
+
+// ----- GENERATE -----
+async function doGenerate(){
+  const m = MODELS.find(x=>x.id===state.model);
+  if(!m||!state.key) return;
+  const now=Date.now();
+  if(now<state.coolUntil){ toast(`⏳ Cooldown ${Math.ceil((state.coolUntil-now)/1000)}s`,'err'); return }
+  state.reqTs=state.reqTs.filter(t=>now-t<60000);
+  if(state.reqTs.length>=20){ toast('Rate limit — tunggu sebentar','err'); return }
+  if(state.tasks.length>=10){ toast('Max 10 task bersamaan','err'); return }
+
+  const pt=document.getElementById('promptTxt');
+  const prompt=pt?pt.value.trim():state.prompt;
+  state.prompt=prompt;
+
+  // Build payload
+  const body={};
+  if(prompt) body[m.promptKey||'prompt']=prompt;
+
+  // Settings
+  Object.keys(m.settings||{}).forEach(k=>{
+    const el=document.getElementById('s_'+k); if(!el) return;
+    const s=m.settings[k]; const v=el.value;
+    if(s.t==='range') body[k]=parseFloat(v);
+    else if(s.num) body[k]=Number(v);
+    else if(s.bool) body[k]=v==='true';
+    else body[k]=v;
+  });
+
+  body.webhook_url='https://webhook.site/placeholder';
+
+  // Temp task for prep
+  const tid='t'+Date.now();
+  state.tasks.push({id:tid,name:m.name,icon:m.icon,progress:2,status:'Mempersiapkan...',prep:true});
+  renderTasks();
+
+  try{
+    // Handle image
+    if(m.inputs.includes('image')){
+      const imgFile=state.files.image;
+      const imgUrl=state.urls.image;
+      if(m.imgB64&&imgFile){
+        updateTask(tid,3,'Konversi gambar...');
+        body[m.imgField||'image']=await f2b64(imgFile);
+      } else if(imgFile&&!imgUrl){
+        updateTask(tid,3,'Uploading gambar...');
+        const u=await tryUpload(imgFile);
+        if(!u){ removeTask(tid); toast('Upload gambar gagal','err'); return }
+        body[m.imgField||'image_url']=u;
+      } else if(imgUrl){
+        body[m.imgField||'image_url']=imgUrl;
+      } else if(!m.inputs.includes('video')){
+        removeTask(tid); toast('Upload gambar terlebih dahulu','err'); return;
+      }
+    }
+    // Handle video
+    if(m.inputs.includes('video')){
+      const vFile=state.files.video; const vUrl=state.urls.video;
+      if(vFile&&!vUrl){
+        updateTask(tid,3,'Uploading video...');
+        const u=await tryUpload(vFile);
+        if(!u){ removeTask(tid); toast('Upload video gagal','err'); return }
+        body[m.videoField||'video_url']=u;
+      } else if(vUrl){
+        body[m.videoField||'video_url']=vUrl;
+      } else {
+        removeTask(tid); toast('Upload video terlebih dahulu','err'); return;
+      }
+    }
+
+    updateTask(tid,5,'Mengirim ke API...');
+    state.reqTs.push(Date.now());
+    state.coolUntil=Date.now()+3000;
+
+    const res=await fetch(API+m.ep,{method:'POST',headers:{'Content-Type':'application/json','x-freepik-api-key':state.key},body:JSON.stringify(body)});
+    let data; try{ data=await res.json() }catch(e){ data={} }
+
+    if(!res.ok){
+      removeTask(tid);
+      let msg=data?.message||data?.detail||data?.error||'Error '+res.status;
+      if(res.status===401||res.status===403) msg='API key tidak valid atau IP terblokir';
+      else if(res.status===402) msg='Saldo kredit habis';
+      else if(res.status===429) msg='Rate limit — tunggu lalu coba lagi';
+      showErr(msg); return;
+    }
+
+    const taskId=data?.data?.task_id||data?.task_id;
+    if(taskId){
+      removeTask(tid);
+      const newTask={id:taskId,name:m.name,icon:m.icon,outType:m.outType||'video',progress:5,status:'Queued...',startTime:Date.now(),fails:0};
+      state.tasks.push(newTask);
+      renderTasks();
+      pollTask(newTask,m);
+    } else {
+      removeTask(tid);
+      handleResult(data,m.outType||'video',m.name);
+      addHist(m.name,'COMPLETED',m.outType||'video');
+      toast('✅ Selesai!','ok');
+    }
+  }catch(e){
+    removeTask(tid);
+    showErr(e.message||'Gagal terhubung ke API');
+  }
+}
+
+async function pollTask(task,m){
+  const ep = m.taskEp||m.ep;
+  const poll = async()=>{
+    const elapsed=(Date.now()-task.startTime)/1000;
+    if(elapsed>360){ removeTask(task.id); toast(`⏰ Timeout: ${task.name}`,'err'); addHist(task.name,'FAILED',task.outType); return }
+    try{
+      const r=await fetch(API+ep+'/'+task.id,{headers:{'x-freepik-api-key':state.key}});
+      const d=await r.json();
+      const status=d?.data?.status||d?.status||'';
+      const prog=d?.data?.progress||d?.progress||Math.min(95,Math.round(elapsed/3*10));
+      task.progress=Math.max(task.progress,prog);
+      task.status=status==='IN_QUEUE'?'Dalam antrian...':status==='IN_PROGRESS'?`Processing... ${Math.round(task.progress)}%`:status;
+      renderTasks();
+      if(status==='COMPLETED'||status==='completed'){
+        removeTask(task.id);
+        handleResult(d,task.outType,task.name);
+        addHist(task.name,'COMPLETED',task.outType);
+        toast(`✅ ${task.name} selesai!`,'ok');
+      } else if(status==='FAILED'||status==='ERROR'){
+        task.fails++;
+        if(task.fails<3){ setTimeout(poll,8000); return }
+        removeTask(task.id);
+        const reason=d?.data?.error||d?.data?.failure_reason||d?.message||'Gagal tanpa detail';
+        showErr(`${task.name}: ${reason}`);
+        addHist(task.name,'FAILED',task.outType);
+      } else { setTimeout(poll,5000) }
+    }catch(e){ setTimeout(poll,8000) }
+  };
+  setTimeout(poll,3000);
+}
+
+function updateTask(id,prog,status){ const t=state.tasks.find(x=>x.id===id); if(t){t.progress=prog;t.status=status;renderTasks()} }
+function removeTask(id){ state.tasks=state.tasks.filter(x=>x.id!==id); renderMain() }
+
+function renderTasks(){
+  const el=document.getElementById('taskArea'); if(!el) return;
+  el.innerHTML=state.tasks.map(t=>`
+    <div class="task-card" style="display:block">
+      <div class="task-head">
+        <div class="task-name"><span class="spinner"></span>${t.icon} ${t.name}</div>
+        <div class="task-pct">${Math.round(t.progress||0)}%</div>
+      </div>
+      <div class="prog"><div class="prog-fill" style="width:${t.progress||0}%"></div></div>
+      <div class="task-status">${t.status||'Processing...'}</div>
+    </div>`).join('');
+}
+
+function handleResult(data,outType,name){
+  let url='';
+  if(outType==='image') url=data?.data?.generated?.[0]||data?.data?.image?.url||data?.data?.images?.[0]?.url||data?.url||'';
+  else if(outType==='audio') url=data?.data?.generated?.[0]||data?.data?.audio?.url||data?.url||'';
+  else url=data?.data?.generated?.[0]||data?.data?.video?.url||data?.data?.output?.url||data?.url||'';
+  state.results.unshift({outType,url,name,ts:Date.now()});
+  renderResults();
+}
+
+function renderResults(){
+  const el=document.getElementById('resultArea'); if(!el) return;
+  if(!state.results.length){el.innerHTML='';return}
+  el.innerHTML=state.results.map((r,i)=>`
+    <div class="result-card" style="display:block">
+      <div class="result-title">✅ ${r.name}</div>
+      ${r.url?(
+        r.outType==='image'?`<img src="${r.url}" class="result-img" alt="result">`:
+        r.outType==='audio'?`<audio src="${r.url}" controls class="result-player"></audio>`:
+        `<video src="${r.url}" controls muted loop playsinline class="result-player"></video>`
+      ):'<p style="font-size:12px;color:var(--muted)">Tidak ada URL hasil</p>'}
+      <div class="result-actions" style="margin-top:10px">
+        ${r.url?`<a href="${r.url}" download="moonray-${r.outType}" target="_blank" class="dl-btn">⬇️ Download</a>`:''}
+        <button class="rm-btn" onclick="state.results.splice(${i},1);renderResults()">🗑️ Hapus</button>
+      </div>
+    </div>`).join('');
+}
+
+function showErr(msg){
+  const el=document.getElementById('resultArea'); if(!el) return;
+  const d=document.createElement('div');
+  d.className='err-card'; d.style.display='block';
+  d.innerHTML=`<p>❌ ${msg}</p><span class="err-close" onclick="this.parentElement.remove()">Tutup ✕</span>`;
+  el.prepend(d);
+}
+
+function addHist(name,status,outType){ state.history.unshift({name,status,outType,ts:new Date().toISOString()}); state.history=state.history.slice(0,50); localStorage.setItem('fpk_hist',JSON.stringify(state.history)) }
+
+function toggleHist(){
+  const w=document.getElementById('histWrap'); w.classList.toggle('open');
+  const m=document.getElementById('histMenu');
+  if(!state.history.length){m.innerHTML='<div class="hist-item">Belum ada history</div>';return}
+  m.innerHTML=state.history.slice(0,20).map(h=>{
+    const col=h.status==='COMPLETED'?'#4ade80':h.status==='FAILED'?'#f87171':'#f5c542';
+    return `<div class="hist-item"><div class="hdot" style="background:${col}"></div><span>${h.name}</span><span style="margin-left:auto;font-size:10px;color:var(--muted)">${h.outType}</span></div>`;
+  }).join('');
+}
+
+document.addEventListener('click',e=>{ if(!e.target.closest('#histWrap')) document.getElementById('histWrap').classList.remove('open') });
+
+function toast(msg,type){
+  const w=document.getElementById('toasts'); const d=document.createElement('div');
+  d.className='toast toast-'+(type==='ok'?'ok':type==='err'?'err':'info');
+  d.textContent=msg; w.appendChild(d);
+  setTimeout(()=>{d.style.opacity='0';setTimeout(()=>d.remove(),300)},3500);
+}
+
+// INIT
+updateNav();
+renderMain();
+</script>
+</body>
+</html>
